@@ -34,6 +34,7 @@ PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.CAMERA, Platform.S
 
 SERVICE_ENABLE_NOTIFICATIONS = "enable_notifications"
 SERVICE_DISABLE_NOTIFICATIONS = "disable_notifications"
+SERVICE_SCAN_FOR_RECORDINGS = "scan_for_recordings"
 
 SERVICE_NOTIFICATIONS_SCHEMA = vol.Schema({vol.Optional(ATTR_SERIAL_NUMBER): cv.string})
 
@@ -130,6 +131,15 @@ async def async_setup_entry(hass, entry):
         schema=SERVICE_NOTIFICATIONS_SCHEMA,
     )
 
+    async def scan_for_recordings(call):
+        await kuna.scan_for_recordings()
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SCAN_FOR_RECORDINGS,
+        scan_for_recordings,
+    )
+
     return True
 
 
@@ -140,6 +150,7 @@ async def async_unload_entry(hass, entry):
 
     hass.services.async_remove(DOMAIN, SERVICE_ENABLE_NOTIFICATIONS)
     hass.services.async_remove(DOMAIN, SERVICE_DISABLE_NOTIFICATIONS)
+    hass.services.async_remove(DOMAIN, SERVICE_SCAN_FOR_RECORDINGS)
     hass.data.pop(DOMAIN, None)
 
     return True

@@ -15,3 +15,7 @@ disable_notifications:
     serial_number:
       description: Serial number of a Kuna camera.
       example: 'OOKNBL000000000000'
+
+scan_for_recordings:
+  description: >-
+    Scan the Kuna account for recordings and fire a kuna_event for each recording found.
