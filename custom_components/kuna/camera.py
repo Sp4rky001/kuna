@@ -84,6 +84,7 @@ class KunaCamera(Camera):
             "manufacturer": MANUFACTURER,
             "model": "Camera",
             "sw_version": str(self._camera.build),
+            "serial_number": self._camera.serial_number,
         }
 
     @property

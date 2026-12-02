@@ -46,7 +46,7 @@ The following options can be configured when setting up the integration:
 |------------------|-------------------|---------|-------------|
 | email            | Required          | N/A     | The email address used to log into the Kuna app. |
 | password         | Required          | N/A     | The password used to log into the Kuna app. |
-| recording_interval | Optional        | 7200    | The frequency, in seconds, that the component checks for new recordings for each camera. |
+| recording_interval | Optional        | 7200    | The frequency, in seconds, that the component checks for new recordings for each camera. Set to 0 to disable iterval checking|
 | stream_interval  | Optional          | 5       | The frequency, in seconds, that the camera's frontend streaming view will refresh its image. |
 | update_interval  | Optional          | 15      | The frequency, in seconds, that the component polls the Kuna server for updates. |
 
@@ -102,6 +102,19 @@ You can use these parameters to build an automation using the event trigger and 
 ```
 
 If you want to limit downloads to only a specific camera, add the `serial_number` parameter under 'event_data' in the trigger.
+
+### Manually Checking for Recordings
+
+There are two published services:
+- **kuna.scan_for_recordings**: behaves the same way as [Automatically Downloading Recordings via Automation](#automatically-downloading-recordings-via-automation) except triggered manually.  Good when `recording_interval` is set to 0.
+
+- **kuna.get_last_recording**: can be called when a motion event occurs. Optionally provide a camera `serial_number`; otherwise, it returns the last recording found across the account. The event details are returned to the service caller and can be captured with `response_variable`.  Call with `serial_number` to get latest recording for a specific camera.
+```yaml
+action:
+  - service: kuna.get_last_recording
+    data:
+      serial_number: {{serial}}
+```
 
 ## Caveats
 

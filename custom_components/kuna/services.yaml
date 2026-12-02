@@ -19,3 +19,11 @@ disable_notifications:
 scan_for_recordings:
   description: >-
     Scan the Kuna account for recordings and fire a kuna_event for each recording found.
+
+get_last_recording:
+  description: >-
+    Return data for the last recording in the account, or for a specific camera when serial_number is provided.
+  fields:
+    serial_number:
+      description: Serial number of a Kuna camera.
+      example: 'OOKNBL000000000000'

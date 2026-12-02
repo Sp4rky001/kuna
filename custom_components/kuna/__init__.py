@@ -27,6 +27,8 @@ from homeassistant.const import (
     CONF_PASSWORD,
     Platform
 )
+from homeassistant.core import SupportsResponse
+from homeassistant.exceptions import HomeAssistantError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +37,7 @@ PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.CAMERA, Platform.S
 SERVICE_ENABLE_NOTIFICATIONS = "enable_notifications"
 SERVICE_DISABLE_NOTIFICATIONS = "disable_notifications"
 SERVICE_SCAN_FOR_RECORDINGS = "scan_for_recordings"
+SERVICE_GET_LAST_RECORDING = "get_last_recording"
 
 SERVICE_NOTIFICATIONS_SCHEMA = vol.Schema({vol.Optional(ATTR_SERIAL_NUMBER): cv.string})
 
@@ -76,12 +79,15 @@ async def async_setup_entry(hass, entry):
 
     entry.async_on_unload(async_track_time_interval(hass, kuna.update, update_interval))
 
-    entry.async_on_unload(
-        async_track_time_interval(hass, kuna.scan_for_recordings, recording_interval)
-    )
+    if config[CONF_RECORDING_INTERVAL] > 0:
+        entry.async_on_unload(
+            async_track_time_interval(
+                hass, kuna.scan_for_recordings, recording_interval
+            )
+        )
 
-    # Runs now on a reload; on a cold start, waits for Home Assistant to start.
-    entry.async_on_unload(async_at_start(hass, kuna.scan_for_recordings))
+        # Runs now on a reload; on a cold start, waits for Home Assistant to start.
+        entry.async_on_unload(async_at_start(hass, kuna.scan_for_recordings))
 
     async def enable_notifications(call):
         serial_number = call.data.get(ATTR_SERIAL_NUMBER)
@@ -140,6 +146,20 @@ async def async_setup_entry(hass, entry):
         scan_for_recordings,
     )
 
+    async def get_last_recording(call):
+        event_data = await kuna.get_last_recording(
+            call.data.get(ATTR_SERIAL_NUMBER)
+        )
+        return event_data or {}
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_LAST_RECORDING,
+        get_last_recording,
+        schema=SERVICE_NOTIFICATIONS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+
     return True
 
 
@@ -151,6 +171,7 @@ async def async_unload_entry(hass, entry):
     hass.services.async_remove(DOMAIN, SERVICE_ENABLE_NOTIFICATIONS)
     hass.services.async_remove(DOMAIN, SERVICE_DISABLE_NOTIFICATIONS)
     hass.services.async_remove(DOMAIN, SERVICE_SCAN_FOR_RECORDINGS)
+    hass.services.async_remove(DOMAIN, SERVICE_GET_LAST_RECORDING)
     hass.data.pop(DOMAIN, None)
 
     return True
@@ -187,6 +208,48 @@ class KunaAccount:
 
     def add_update_listener(self, listener):
         self._update_listeners.append(listener)
+
+    async def get_last_recording(self, serial_number=None):
+        """Return event data for the last recording, optionally from one camera."""
+        cameras = self.account.cameras
+        if serial_number is not None:
+            try:
+                cameras = {serial_number: cameras[serial_number]}
+            except KeyError as err:
+                raise HomeAssistantError(
+                    "No Kuna camera with serial number '{}'.".format(serial_number)
+                ) from err
+
+        recordings = []
+        for camera in cameras.values():
+            recordings.extend(
+                await camera.get_recordings_by_time(self._recording_interval)
+            )
+
+        if not recordings:
+            return None
+
+        recording = recordings[-1]
+        url = await recording.get_download_link()
+        if url is None:
+            _LOGGER.error(
+                "Error retrieving download url for Kuna recording: {} ({})".format(
+                    recording.label, recording.camera["serial_number"]
+                )
+            )
+            return None
+
+        return {
+            "category": "recording",
+            "camera_name": self.account.cameras[
+                recording.camera["serial_number"]
+            ].name,
+            "serial_number": recording.camera["serial_number"],
+            "label": recording.label,
+            "timestamp": recording.timestamp,
+            "duration": recording.duration,
+            "url": url,
+        }
 
     async def scan_for_recordings(self, *_):
         """
