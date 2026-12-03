@@ -229,7 +229,7 @@ class KunaAccount:
         if not recordings:
             return None
 
-        recording = recordings[-1]
+        recording = max(recordings, key=lambda recording: recording.timestamp)
         url = await recording.get_download_link()
         if url is None:
             _LOGGER.error(

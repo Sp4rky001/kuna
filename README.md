@@ -108,12 +108,17 @@ If you want to limit downloads to only a specific camera, add the `serial_number
 There are two published services:
 - **kuna.scan_for_recordings**: behaves the same way as [Automatically Downloading Recordings via Automation](#automatically-downloading-recordings-via-automation) except triggered manually.  Good when `recording_interval` is set to 0.
 
-- **kuna.get_last_recording**: can be called when a motion event occurs. Optionally provide a camera `serial_number`; otherwise, it returns the last recording found across the account. The event details are returned to the service caller and can be captured with `response_variable`.  Call with `serial_number` to get latest recording for a specific camera.
+- **kuna.get_last_recording**: can be called when a motion event occurs. Optionally provide a camera `serial_number`; otherwise, it returns the last recording found across the account. The event details are returned to the service caller and can be captured with `response_variable`.
 ```yaml
 action:
   - service: kuna.get_last_recording
     data:
-      serial_number: {{serial}}
+      serial_number: 1234567 # Optional
+    response_variable: last_recording
+  - service: system_log.write
+    data:
+      level: info
+      message: "last_recording value is {{ last_recording.value }}"   
 ```
 
 ## Caveats
